@@ -1,0 +1,175 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    color: #1a1a1a;
+    background-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+/* ── Clicky Design System (ported from heyclicky.com) ── */
+
+/* Glass panel – the dark companion dropdown */
+.glass-panel {
+  background: rgba(18, 18, 22, 0.94);
+  backdrop-filter: blur(24px) saturate(1.4);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    0 24px 80px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(255, 255, 255, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.glass-card {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+.glass-card:hover {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+/* ── Speech bubble (user voice input) ── */
+/* Matches the blue-bordered rounded speech bubbles from heyclicky.com */
+.speech-bubble {
+  background: #fff;
+  border: 2px solid #4a9eff;
+  border-radius: 18px;
+  padding: 12px 18px;
+  color: #1a1a1a;
+  font-weight: 500;
+  font-size: 15px;
+  line-height: 1.4;
+  box-shadow: 0 2px 12px rgba(74, 158, 255, 0.12);
+  position: relative;
+  max-width: 320px;
+}
+.speech-bubble::after {
+  content: '';
+  position: absolute;
+  bottom: -8px;
+  right: 24px;
+  width: 16px;
+  height: 16px;
+  background: #fff;
+  border-right: 2px solid #4a9eff;
+  border-bottom: 2px solid #4a9eff;
+  transform: rotate(45deg);
+  clip-path: polygon(0 0, 100% 100%, 100% 0);
+}
+
+/* ── Response pill (AI acknowledgment "on it!") ── */
+.response-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #ff6b6b;
+  color: #fff;
+  font-weight: 600;
+  font-size: 14px;
+  padding: 8px 20px;
+  border-radius: 24px;
+  box-shadow: 0 2px 12px rgba(255, 107, 107, 0.35);
+}
+
+/* ── Waveform dots (from heyclicky.com feature sections) ── */
+.waveform-dots {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+}
+.waveform-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #1a1a1a;
+  transition: transform 0.1s ease, opacity 0.1s ease;
+}
+
+/* ── Yellow dashed pointing circle ── */
+@keyframes rotate-dashed {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.pointing-circle {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 3px dashed rgba(255, 186, 8, 0.9);
+  animation: rotate-dashed 4s linear infinite;
+  box-shadow: 0 0 20px rgba(255, 186, 8, 0.3);
+}
+
+/* ── Clicky cursor companion (the green arrow) ── */
+.clicky-cursor {
+  filter: drop-shadow(0 2px 8px rgba(52, 199, 89, 0.4));
+}
+
+/* ── macOS-style window chrome ── */
+.win-bar {
+  display: flex;
+  align-items: center;
+  padding: 8px 12px;
+  gap: 6px;
+  background: linear-gradient(180deg, #e8e6e8 0%, #d6d4d7 100%);
+  border-bottom: 1px solid rgba(0,0,0,0.1);
+  border-radius: 8px 8px 0 0;
+}
+.win-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+.win-dot-close { background: #ff5f57; }
+.win-dot-min { background: #ffbd2e; }
+.win-dot-zoom { background: #28c840; }
+
+/* ── Custom scrollbar ── */
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 3px;
+}
+
+/* ── Cursor pulsing glow ── */
+@keyframes pulse-glow {
+  0%, 100% {
+    box-shadow: 0 0 12px rgba(52, 199, 89, 0.5), 0 0 24px rgba(52, 199, 89, 0.2);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 20px rgba(52, 199, 89, 0.8), 0 0 40px rgba(52, 199, 89, 0.4);
+    transform: scale(1.06);
+  }
+}
+.animate-pulse-glow {
+  animation: pulse-glow 2.5s infinite ease-in-out;
+}
+
+/* ── Listening ring animation ── */
+@keyframes listening-ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+.animate-listening-ring {
+  animation: listening-ring 1.2s ease-out infinite;
+}
