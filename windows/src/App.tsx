@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { invoke } from '@tauri-apps/api/core';
+import { register, unregister } from '@tauri-apps/plugin-global-shortcut';
 import {
   CompanionVoiceState,
   AIModelSelection,
@@ -34,45 +36,45 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  // Global Keyboard Event Monitor for Push-To-Talk (Ctrl + Alt)
+  // Global Keyboard Event Monitor for Push-To-Talk
   useEffect(() => {
-    let isCtrlPressed = false;
-    let isAltPressed = false;
-
-    const handleKeyDown = async (event: KeyboardEvent) => {
-      if (event.key === 'Control') isCtrlPressed = true;
-      if (event.key === 'Alt') isAltPressed = true;
-
-      // Start PTT hold when Ctrl + Alt are pressed
-      if (isCtrlPressed && isAltPressed && currentVoiceState === 'idle') {
-        event.preventDefault();
-        await startVoicePushToTalkSession();
+    const registerGlobalShortcut = async () => {
+      try {
+        // Use Tauri v2 global shortcut plugin
+        await register('CommandOrControl+Space', async (event) => {
+          if (event.state === 'Pressed') {
+            setCurrentVoiceState((prevState) => {
+              if (prevState === 'idle') {
+                startVoicePushToTalkSession();
+                return 'listening';
+              }
+              return prevState;
+            });
+          } else if (event.state === 'Released') {
+            setCurrentVoiceState((prevState) => {
+              if (prevState === 'listening') {
+                stopVoicePushToTalkAndProcess();
+                return 'processing';
+              }
+              return prevState;
+            });
+          }
+        });
+        console.log('[App] Global shortcut registered: Ctrl+Space');
+      } catch (error) {
+        console.error('[App] Failed to register global shortcut', error);
       }
     };
 
-    const handleKeyUp = async (event: KeyboardEvent) => {
-      if (event.key === 'Control') isCtrlPressed = false;
-      if (event.key === 'Alt') isAltPressed = false;
-
-      // Stop PTT hold when either modifier key is released
-      if ((!isCtrlPressed || !isAltPressed) && currentVoiceState === 'listening') {
-        event.preventDefault();
-        await stopVoicePushToTalkAndProcess();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('keyup', handleKeyUp);
+    registerGlobalShortcut();
 
     return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('keyup', handleKeyUp);
+      unregister('CommandOrControl+Space').catch(console.error);
     };
-  }, [currentVoiceState]);
+  }, []);
 
   const startVoicePushToTalkSession = async () => {
     try {
-      setCurrentVoiceState('listening');
       setAccumulatedResponseText('');
       setActivePointingTarget(null);
 
@@ -101,7 +103,6 @@ export const App: React.FC = () => {
 
   const stopVoicePushToTalkAndProcess = async () => {
     try {
-      setCurrentVoiceState('processing');
       setLiveAudioVolumeLevel(0);
 
       // Stop mic dictation and obtain final transcription string
@@ -124,12 +125,23 @@ export const App: React.FC = () => {
       };
       setConversationHistory((prevHistory) => [...prevHistory, newUserMessage]);
 
+      // Call screen capture backend BEFORE calling Claude
+      let screenshotBase64 = '';
+      try {
+        const captureResult = await invoke<{ screenshot_base64_jpeg: string }>('capture_screen_command');
+        screenshotBase64 = captureResult.screenshot_base64_jpeg;
+        console.log('[App] Screen capture successful, size:', screenshotBase64.length);
+      } catch (captureError) {
+        console.error('[App] Failed to capture screen:', captureError);
+      }
+
       // Call Claude Vision API via proxy
       setIsStreamingResponseActive(true);
       setCurrentVoiceState('responding');
 
       const fullAssistantResponseText = await sendChatMessageToClaude({
         userTranscriptText: finalizedTranscript,
+        screenSnapshotBase64ImageData: screenshotBase64,
         selectedAiModel: selectedAiModel,
         previousConversationHistory: conversationHistory,
         onStreamingDeltaTextReceived: (streamingTextChunk: string) => {
@@ -180,9 +192,13 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleQuitApplication = () => {
+  const handleQuitApplication = async () => {
+    try {
+      await unregister('CommandOrControl+Space');
+    } catch (e) {}
+    
     if ((window as any).__TAURI__) {
-      (window as any).__TAURI__.process.exit(0);
+      (window as any).__TAURI__.process?.exit?.(0);
     } else {
       window.close();
     }

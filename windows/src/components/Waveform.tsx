@@ -1,42 +1,36 @@
 import React from 'react';
 
-interface WaveformDotsVisualizerProps {
+interface WaveformVisualizerProps {
   normalizedVolumeLevel: number;
-  dotCount?: number;
+  barCount?: number;
 }
 
 /**
- * Waveform visualizer matching the heyclicky.com dot-circle pattern.
- * Each dot scales and changes opacity based on the mic volume level,
- * with a sine-wave distribution so center dots are tallest.
+ * Waveform visualizer matching the heyclicky.com pill-bar pattern.
+ * Each bar scales its height based on the mic volume level,
+ * with a sine-wave distribution so center bars are taller.
  */
-export const WaveformDotsVisualizer: React.FC<WaveformDotsVisualizerProps> = ({
+export const WaveformDotsVisualizer: React.FC<WaveformVisualizerProps> = ({
   normalizedVolumeLevel,
-  dotCount = 14,
+  barCount = 10,
 }) => {
   return (
-    <div className="waveform-dots">
-      {Array.from({ length: dotCount }).map((_, dotIndex) => {
-        // Bell-curve distribution: center dots respond more to volume
-        const centerDistanceNormalized = Math.abs(dotIndex - dotCount / 2) / (dotCount / 2);
+    <div className="waveform-bars">
+      {Array.from({ length: barCount }).map((_, barIndex) => {
+        // Bell-curve distribution: center bars respond more to volume
+        const centerDistanceNormalized = Math.abs(barIndex - barCount / 2) / (barCount / 2);
         const bellCurveMultiplier = 1 - centerDistanceNormalized * 0.6;
 
-        // Scale each dot between base size and max based on volume
-        const baseScale = 0.5;
-        const dynamicScale = baseScale + normalizedVolumeLevel * bellCurveMultiplier * 1.8;
-        const clampedScale = Math.max(0.4, Math.min(2.2, dynamicScale));
-
-        // Opacity follows volume
-        const dynamicOpacity = 0.25 + normalizedVolumeLevel * bellCurveMultiplier * 0.75;
+        // Base height for bars is 8px, max height is 24px
+        const baseHeight = 8;
+        const dynamicHeight = baseHeight + (normalizedVolumeLevel * bellCurveMultiplier * 20);
+        const clampedHeight = Math.max(8, Math.min(28, dynamicHeight));
 
         return (
           <div
-            key={`waveform-dot-${dotIndex}`}
-            className="waveform-dot"
-            style={{
-              transform: `scale(${clampedScale})`,
-              opacity: dynamicOpacity,
-            }}
+            key={`waveform-bar-${barIndex}`}
+            className="waveform-bar"
+            style={{ height: `${clampedHeight}px` }}
           />
         );
       })}

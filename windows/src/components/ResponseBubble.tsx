@@ -8,7 +8,7 @@ interface ResponseBubbleProps {
 
 /**
  * Response bubble matching heyclicky.com's speech bubble + "on it!" pill aesthetic.
- * Shows a blue-bordered speech bubble for longer responses, or a red "on it!" pill
+ * Shows a blue iOS-like speech bubble for longer responses, or an orange "on it!" pill
  * for short acknowledgments.
  */
 export const ResponseBubbleView: React.FC<ResponseBubbleProps> = ({
@@ -26,8 +26,8 @@ export const ResponseBubbleView: React.FC<ResponseBubbleProps> = ({
 
   if (cleanResponseText.length === 0) return null;
 
-  // Short responses get the red "on it!" pill style
-  const isShortAcknowledgment = cleanResponseText.length < 30;
+  // Short responses get the orange "on it!" pill style
+  const isShortAcknowledgment = cleanResponseText.length < 25;
 
   if (isShortAcknowledgment) {
     return (
@@ -45,7 +45,7 @@ export const ResponseBubbleView: React.FC<ResponseBubbleProps> = ({
     );
   }
 
-  // Longer responses get the blue-bordered speech bubble
+  // Longer responses get the blue iMessage-like speech bubble
   return (
     <AnimatePresence>
       <motion.div
@@ -54,12 +54,11 @@ export const ResponseBubbleView: React.FC<ResponseBubbleProps> = ({
         exit={{ opacity: 0, scale: 0.95, y: -4 }}
         transition={{ duration: 0.22, ease: 'easeOut' }}
         className="speech-bubble"
-        style={{ maxWidth: '360px' }}
       >
-        <p className="text-sm leading-relaxed whitespace-pre-wrap m-0">
+        <p className="m-0">
           {cleanResponseText}
           {isStreamingResponseActive && (
-            <span className="inline-block w-0.5 h-4 bg-blue-500 ml-0.5 animate-pulse" />
+            <span className="inline-block w-1.5 h-4 bg-black/40 ml-1 rounded-sm animate-pulse" />
           )}
         </p>
       </motion.div>

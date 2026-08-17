@@ -1,5 +1,4 @@
 pub mod audio_recorder;
-pub mod keyboard_hook;
 pub mod screen_capture;
 pub mod tray;
 
