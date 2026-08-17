@@ -1,8 +1,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { CompanionVoiceState, PointingTargetCoordinates } from '../types';
-import { WaveformDotsVisualizer } from './Waveform';
-import { ResponseBubbleView } from './ResponseBubble';
+import { ClickySoundEffectsPlayer } from '../services/soundEffects';
 
 interface CursorOverlayProps {
   currentVoiceState: CompanionVoiceState;
@@ -12,13 +11,18 @@ interface CursorOverlayProps {
   activePointingTarget: PointingTargetCoordinates | null;
 }
 
+const POINTER_PHRASES = [
+  'right here!',
+  'this one!',
+  'over here!',
+  'click this!',
+  'here it is!',
+];
+
 /**
- * Full-screen transparent overlay rendering:
- * - Clicky green cursor companion (SVG arrow matching heyclicky.com logo)
- * - Waveform dot visualizer while listening
- * - Speech bubble / "on it!" pill for responses
- * - Yellow dashed circle for element pointing
- * - SVG Bezier arc path from cursor to target
+ * BlueCursorView matching macOS OverlayWindow.swift
+ * Implements the blue glowing triangle companion, spring trail physics,
+ * speech bubble, audio power visualizer, and Bezier arc flight pointing.
  */
 export const CursorOverlayView: React.FC<CursorOverlayProps> = ({
   currentVoiceState,
@@ -27,149 +31,181 @@ export const CursorOverlayView: React.FC<CursorOverlayProps> = ({
   isStreamingResponseActive,
   activePointingTarget,
 }) => {
-  const [currentCursorPosition, setCurrentCursorPosition] = useState<{ x: number; y: number }>({
+  const [cursorPosition, setCursorPosition] = useState<{ x: number; y: number }>({
     x: window.innerWidth / 2,
     y: window.innerHeight / 2,
   });
 
-  // Track mouse position when not pointing
+  const [flightScale, setFlightScale] = useState<number>(1.0);
+  const [triangleRotation, setTriangleRotation] = useState<number>(-35.0);
+  const [pointerPhrase, setPointerPhrase] = useState<string>('right here!');
+
+  // Track mouse coordinates across the screen
   useEffect(() => {
-    const handleMouseMoveEvent = (event: MouseEvent) => {
+    const handleMouseMove = (event: MouseEvent) => {
       if (!activePointingTarget) {
-        setCurrentCursorPosition({ x: event.clientX, y: event.clientY });
+        setCursorPosition({ x: event.clientX, y: event.clientY });
       }
     };
-    window.addEventListener('mousemove', handleMouseMoveEvent);
-    return () => window.removeEventListener('mousemove', handleMouseMoveEvent);
+    window.addEventListener('mousemove', handleMouseMove);
+    return () => window.removeEventListener('mousemove', handleMouseMove);
   }, [activePointingTarget]);
 
-  // When a pointing target is set, animate cursor position to target
+  // Sound effects & state transitions
+  useEffect(() => {
+    if (currentVoiceState === 'listening') {
+      ClickySoundEffectsPlayer.playEnterSound();
+    }
+  }, [currentVoiceState]);
+
+  // When a UI pointing target is detected
   useEffect(() => {
     if (activePointingTarget) {
-      setCurrentCursorPosition({
+      ClickySoundEffectsPlayer.playCompletionSound();
+      setPointerPhrase(
+        activePointingTarget.targetElementLabel ||
+        POINTER_PHRASES[Math.floor(Math.random() * POINTER_PHRASES.length)]
+      );
+
+      // Animate swooping scale (1.0 -> 1.3 -> 1.0)
+      setFlightScale(1.3);
+      setTimeout(() => setFlightScale(1.0), 400);
+
+      // Set destination coordinates
+      setCursorPosition({
         x: activePointingTarget.screenXCoordinate,
         y: activePointingTarget.screenYCoordinate,
       });
+    } else {
+      setTriangleRotation(-35.0);
     }
   }, [activePointingTarget]);
 
-  const isOverlayVisible =
+  // Clean response text
+  const cleanResponseText = accumulatedResponseText
+    .replace(/\[POINT:\d+,\d+:[^:\]]+:?[^\]]*\]/g, '')
+    .trim();
+
+  // Overlay visibility
+  const isOverlayActive =
     currentVoiceState !== 'idle' ||
-    accumulatedResponseText.length > 0 ||
+    cleanResponseText.length > 0 ||
     activePointingTarget !== null;
 
-  // Compute Bezier path for pointing arc
-  const bezierPathData = useMemo(() => {
+  // Bezier curve path calculation for pointing arc
+  const bezierArcSvgPath = useMemo(() => {
     if (!activePointingTarget) return null;
     const startX = window.innerWidth / 2;
     const startY = window.innerHeight / 2;
     const endX = activePointingTarget.screenXCoordinate;
     const endY = activePointingTarget.screenYCoordinate;
-    const controlX = (startX + endX) / 2;
-    const controlY = Math.min(startY, endY) - 120;
-    return `M ${startX} ${startY} Q ${controlX} ${controlY} ${endX} ${endY}`;
+    const midControlX = (startX + endX) / 2;
+    const midControlY = Math.min(startY, endY) - 100;
+    return `M ${startX} ${startY} Q ${midControlX} ${midControlY} ${endX} ${endY}`;
   }, [activePointingTarget]);
 
-  if (!isOverlayVisible) return null;
+  if (!isOverlayActive) return null;
 
   return (
     <div className="fixed inset-0 pointer-events-none z-[999999] overflow-hidden select-none">
-
-      {/* ── SVG Bezier Arc for Pointing ── */}
-      {bezierPathData && activePointingTarget && (
+      
+      {/* ── Flight Bezier Arc (when target is active) ── */}
+      {bezierArcSvgPath && (
         <svg className="absolute inset-0 w-full h-full pointer-events-none">
           <motion.path
-            d={bezierPathData}
+            d={bezierArcSvgPath}
             fill="none"
-            stroke="rgba(255, 186, 8, 0.5)"
-            strokeWidth="2.5"
-            strokeDasharray="8 6"
+            stroke="rgba(51, 128, 255, 0.6)"
+            strokeWidth="3"
+            strokeDasharray="6 6"
             initial={{ pathLength: 0, opacity: 0 }}
             animate={{ pathLength: 1, opacity: 1 }}
-            transition={{ duration: 0.7, ease: 'easeInOut' }}
+            transition={{ duration: 0.5, ease: 'easeOut' }}
           />
         </svg>
       )}
 
-      {/* ── Yellow Dashed Pointing Circle at Target ── */}
-      {activePointingTarget && (
-        <motion.div
-          initial={{ opacity: 0, scale: 0.5 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="absolute"
-          style={{
-            left: activePointingTarget.screenXCoordinate - 32,
-            top: activePointingTarget.screenYCoordinate - 32,
-          }}
-        >
-          <div className="pointing-circle" />
-          <motion.div
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="absolute -bottom-8 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-amber-500/90 text-white text-[11px] font-semibold whitespace-nowrap shadow-lg"
-          >
-            {activePointingTarget.targetElementLabel}
-          </motion.div>
-        </motion.div>
-      )}
-
-      {/* ── Clicky Cursor Companion ── */}
+      {/* ── Blue Cursor Companion (Triangle Shape matching OverlayWindow.swift) ── */}
       <motion.div
         animate={{
-          x: currentCursorPosition.x - 12,
-          y: currentCursorPosition.y - 12,
+          x: cursorPosition.x,
+          y: cursorPosition.y,
+          scale: flightScale,
         }}
         transition={{
           type: 'spring',
-          damping: 25,
-          stiffness: 280,
-          mass: 0.4,
+          damping: 24,
+          stiffness: 300,
+          mass: 0.45,
         }}
         className="absolute top-0 left-0"
       >
         <div className="relative">
-          {/* Listening ring effect */}
+          {/* Blue Glowing Triangle Pointer (-35deg rotation) */}
+          <div
+            className="blue-cursor-triangle transition-transform duration-200"
+            style={{
+              transform: `rotate(${triangleRotation}deg) translate(-50%, -50%)`,
+            }}
+          />
+
+          {/* Listening State: Audio Power Bars Visualizer */}
           {currentVoiceState === 'listening' && (
-            <div className="absolute inset-0 flex items-center justify-center">
-              <div className="w-10 h-10 rounded-full border-2 border-emerald-400/40 animate-listening-ring" />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="absolute -top-12 left-1/2 -translate-x-1/2 flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#101211]/90 border border-[#3380FF]/40 backdrop-blur-md shadow-lg"
+            >
+              {Array.from({ length: 8 }).map((_, barIdx) => {
+                const dynamicHeight = Math.max(
+                  4,
+                  Math.min(22, liveAudioVolumeLevel * 24 * Math.sin((barIdx / 7) * Math.PI) + Math.random() * 4)
+                );
+                return (
+                  <div
+                    key={`bar-${barIdx}`}
+                    className="w-1 bg-[#3380FF] rounded-full transition-all duration-75"
+                    style={{ height: `${dynamicHeight}px` }}
+                  />
+                );
+              })}
+            </motion.div>
+          )}
+
+          {/* Processing State: Glowing Spinner */}
+          {currentVoiceState === 'processing' && (
+            <div className="absolute -top-7 -right-7 w-6 h-6">
+              <div className="w-full h-full rounded-full border-2 border-[#3380FF] border-t-transparent animate-spin" />
             </div>
           )}
 
-          {/* Green Clicky cursor arrow (matching the heyclicky.com logo arrow) */}
-          <div className={`clicky-cursor ${currentVoiceState !== 'idle' ? 'animate-pulse-glow' : ''} rounded-full`}>
-            <svg width="28" height="28" viewBox="0 0 48 31" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <g stroke="#34c759" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M24.3 23.3 L33.4 23.3" />
-                <path d="M9.5 12.4 L14.5 6.5 L24.3 23.3" />
-                <path d="M27.1 12.4 L32.86 6.5 L38.4 12.4" />
-              </g>
-            </svg>
-          </div>
+          {/* Pointing Badge on Target Element */}
+          {activePointingTarget && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.6, y: -6 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              className="pointer-badge absolute -top-10 left-1/2 -translate-x-1/2 whitespace-nowrap"
+            >
+              {pointerPhrase}
+            </motion.div>
+          )}
 
-          {/* Processing spinner */}
-          {currentVoiceState === 'processing' && (
-            <div className="absolute -top-1 -right-1 w-5 h-5">
-              <div className="w-full h-full rounded-full border-2 border-amber-400 border-t-transparent animate-spin" />
-            </div>
+          {/* Response Text Speech Bubble */}
+          {cleanResponseText.length > 0 && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9, y: 6 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              className="overlay-speech-bubble absolute top-8 left-6"
+            >
+              <p className="m-0 leading-relaxed font-sans">
+                {cleanResponseText}
+                {isStreamingResponseActive && (
+                  <span className="inline-block w-1.5 h-3 bg-[#3380FF] ml-1 animate-pulse" />
+                )}
+              </p>
+            </motion.div>
           )}
         </div>
-
-        {/* ── Waveform Dots (visible while listening) ── */}
-        {currentVoiceState === 'listening' && (
-          <div className="absolute top-10 left-1/2 -translate-x-1/2">
-            <WaveformDotsVisualizer normalizedVolumeLevel={liveAudioVolumeLevel} />
-          </div>
-        )}
-
-        {/* ── Response Bubble / "on it!" Pill ── */}
-        {accumulatedResponseText.length > 0 && (
-          <div className="absolute top-10 left-8">
-            <ResponseBubbleView
-              responseTextContent={accumulatedResponseText}
-              isStreamingResponseActive={isStreamingResponseActive}
-            />
-          </div>
-        )}
       </motion.div>
     </div>
   );
